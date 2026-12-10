@@ -156,6 +156,10 @@ export interface HomeSection {
   background: "plain" | "tinted";
   style?: "strip" | "arches";
   tabs?: string[];
+  /** names shown on the big tabs (blank = category name) */
+  tabLabels?: string[];
+  /** name of the first big tab (default "All") */
+  allLabel?: string;
   cards?: FeaturedCard[];
   source?: ProductSource;
   limit?: number;

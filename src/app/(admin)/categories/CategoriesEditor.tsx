@@ -102,7 +102,7 @@ export function CategoriesEditor({ categories, collections, affordable, counts }
   const title = (it: Item, set: (p: Partial<Item>) => void, n: number) => (
     <button type="button" className="flex min-w-0 items-center gap-2 text-left" onClick={() => set({ open: !it.open })} aria-expanded={!!it.open}>
       <ChevronDown className={`size-4 shrink-0 transition ${it.open ? "" : "-rotate-90"}`} />
-      <span className="truncate">{it.name || "New category"}</span>
+      <span className="min-w-0 break-words">{it.name || "New category"}</span>
       <span className="shrink-0 text-xs font-normal text-muted">{n} products</span>
     </button>
   );

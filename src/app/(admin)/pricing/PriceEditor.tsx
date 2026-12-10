@@ -105,7 +105,7 @@ export function PriceEditor({ rows, categories, preselect }: { rows: Row[]; cate
           <Wand2 className="size-4 text-gold-600" /> Change many prices — applies to {sel.size ? `${sel.size} selected` : `all ${shown.length} shown`} product{targets.length === 1 ? "" : "s"}
         </p>
         <div className="flex flex-wrap gap-2">
-          <select className="input w-auto min-w-0 flex-1 sm:flex-none" value={op} onChange={(e) => setOp(e.target.value as Op)} aria-label="Change">
+          <select className="input w-auto min-w-[10rem] flex-1 sm:flex-none" value={op} onChange={(e) => setOp(e.target.value as Op)} aria-label="Change">
             {OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           {unit && (
@@ -126,7 +126,7 @@ export function PriceEditor({ rows, categories, preselect }: { rows: Row[]; cate
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input className="input pl-9" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <select className="input w-auto min-w-0 flex-1 sm:flex-none" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
+        <select className="input w-auto min-w-[10rem] flex-1 sm:flex-none" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>

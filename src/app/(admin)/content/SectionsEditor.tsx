@@ -210,26 +210,49 @@ function SectionFields({
             )}
           </Field>
           {(r.style ?? "strip") === "strip" && (
-            <div>
-              <span className="label">Big tabs after “All”</span>
-              <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-2 md:col-span-2">
+              <span className="label">Big tabs (the 4 boxes at the top)</span>
+              <p className="hint !mt-0">Pick the category each tab opens. Type a short name to show on the tab, or leave it empty to use the category name.</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="space-y-1 rounded-xl border border-cream-300 p-2">
+                  <span className="block text-xs text-muted">Tab 1 – opens all products</span>
+                  <input className="input !h-10" maxLength={20} placeholder="All" aria-label="Tab 1 name" value={r.allLabel ?? ""} onChange={(e) => onChange({ allLabel: e.target.value })} />
+                </div>
                 {[0, 1, 2].map((n) => (
-                  <select
-                    key={n}
-                    className="input"
-                    aria-label={`Tab ${n + 2}`}
-                    value={r.tabs?.[n] ?? ""}
-                    onChange={(e) => {
-                      const tabs = [...(r.tabs ?? [])];
-                      tabs[n] = e.target.value;
-                      onChange({ tabs: tabs.filter(Boolean) });
-                    }}
-                  >
-                    <option value="">—</option>
-                    {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
+                  <div key={n} className="space-y-1 rounded-xl border border-cream-300 p-2">
+                    <select
+                      className="input !h-10"
+                      aria-label={`Tab ${n + 2} category`}
+                      value={r.tabs?.[n] ?? ""}
+                      onChange={(e) => {
+                        const tabs = [0, 1, 2].map((i) => r.tabs?.[i] ?? "");
+                        const labels = [0, 1, 2].map((i) => r.tabLabels?.[i] ?? "");
+                        tabs[n] = e.target.value;
+                        if (!e.target.value) labels[n] = "";
+                        const keep = tabs.map((t, i) => ({ t, l: labels[i] })).filter((x) => x.t);
+                        onChange({ tabs: keep.map((x) => x.t), tabLabels: keep.map((x) => x.l) });
+                      }}
+                    >
+                      <option value="">— no tab —</option>
+                      {categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                    <input
+                      className="input !h-10"
+                      maxLength={20}
+                      disabled={!r.tabs?.[n]}
+                      aria-label={`Tab ${n + 2} name`}
+                      placeholder={categories.find((c) => c.value === r.tabs?.[n])?.label.split(" › ").pop()?.replace(/(['’]s)? Fashion$/i, "") ?? "Name on tab"}
+                      value={r.tabLabels?.[n] ?? ""}
+                      onChange={(e) => {
+                        const labels = (r.tabs ?? []).map((_, i) => r.tabLabels?.[i] ?? "");
+                        labels[n] = e.target.value;
+                        onChange({ tabLabels: labels });
+                      }}
+                    />
+                  </div>
                 ))}
               </div>
+              <p className="hint">The round icons below the tabs show every sub-category – change their names and photos on the <a className="underline" href="/categories">Categories</a> page.</p>
             </div>
           )}
         </div>

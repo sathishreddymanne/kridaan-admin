@@ -63,11 +63,11 @@ export function ProductList({ rows, categories, initialStock }: { rows: Row[]; c
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input className="input pl-9" placeholder="Search name or code" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <select className="input w-auto min-w-0 flex-1 sm:flex-none" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
+        <select className="input w-auto min-w-[10rem] flex-1 sm:flex-none" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
-        <select className="input w-auto min-w-0 flex-1 sm:flex-none" value={stock} onChange={(e) => setStock(e.target.value)} aria-label="Availability">
+        <select className="input w-auto min-w-[10rem] flex-1 sm:flex-none" value={stock} onChange={(e) => setStock(e.target.value)} aria-label="Availability">
           <option value="">Any stock</option>
           {AVAILABILITY.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
         </select>

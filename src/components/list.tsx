@@ -41,30 +41,35 @@ export function ItemHead({
   drag?: DragHandlers;
 }) {
   return (
-    <div className="mb-3 flex items-center gap-1.5">
-      {drag && (
-        <span {...drag.handle(i)} className="cursor-grab touch-none rounded-lg p-1 text-muted hover:bg-cream-100 active:cursor-grabbing" title="Drag to reorder" aria-hidden>
-          <GripVertical className="size-4" />
-        </span>
-      )}
-      <h3 className={`mr-auto flex min-w-0 items-center gap-2 font-medium ${enabled === false ? "text-muted" : ""}`}>
-        <span className="truncate">{title}</span>
-        {badge}
-      </h3>
-      {onToggle && (
-        <button
-          type="button"
-          className={`btn-sm inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${enabled ? "border-green-700/30 bg-green-50 text-green-800" : "border-cream-300 bg-cream-100 text-muted"}`}
-          onClick={() => onToggle(!enabled)}
-          aria-pressed={enabled}
-        >
-          {enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
-          {enabled ? "Shown" : "Hidden"}
-        </button>
-      )}
-      <button type="button" className="icon-btn" disabled={i === 0} onClick={() => onMove(i - 1)} aria-label="Move up"><ArrowUp className="size-4" /></button>
-      <button type="button" className="icon-btn" disabled={i === count - 1} onClick={() => onMove(i + 1)} aria-label="Move down"><ArrowDown className="size-4" /></button>
-      {onDelete && <button type="button" className="icon-btn text-maroon-600" onClick={onDelete} aria-label="Delete"><Trash2 className="size-4" /></button>}
+    // phones: name on its own line, buttons underneath (so long names are readable)
+    <div className="mb-3 flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
+      <div className="flex min-w-0 basis-full items-center gap-1.5 sm:basis-auto sm:flex-1">
+        {drag && (
+          <span {...drag.handle(i)} className="cursor-grab touch-none rounded-lg p-1 text-muted hover:bg-cream-100 active:cursor-grabbing" title="Drag to reorder" aria-hidden>
+            <GripVertical className="size-4" />
+          </span>
+        )}
+        <h3 className={`flex min-w-0 flex-1 items-center gap-2 font-medium ${enabled === false ? "text-muted" : ""}`}>
+          <span className="min-w-0 break-words">{title}</span>
+          {badge}
+        </h3>
+      </div>
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        {onToggle && (
+          <button
+            type="button"
+            className={`btn-sm inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${enabled ? "border-green-700/30 bg-green-50 text-green-800" : "border-cream-300 bg-cream-100 text-muted"}`}
+            onClick={() => onToggle(!enabled)}
+            aria-pressed={enabled}
+          >
+            {enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+            {enabled ? "Shown" : "Hidden"}
+          </button>
+        )}
+        <button type="button" className="icon-btn" disabled={i === 0} onClick={() => onMove(i - 1)} aria-label="Move up"><ArrowUp className="size-4" /></button>
+        <button type="button" className="icon-btn" disabled={i === count - 1} onClick={() => onMove(i + 1)} aria-label="Move down"><ArrowDown className="size-4" /></button>
+        {onDelete && <button type="button" className="icon-btn text-maroon-600" onClick={onDelete} aria-label="Delete"><Trash2 className="size-4" /></button>}
+      </div>
     </div>
   );
 }

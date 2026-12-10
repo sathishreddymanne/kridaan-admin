@@ -110,7 +110,13 @@ export async function saveSections(input: SectionInput[]): Promise<ActionResult>
         };
         if (s.type === "categories") {
           out.style = s.style === "arches" ? "arches" : "strip";
-          out.tabs = (Array.isArray(s.tabs) ? s.tabs : []).filter((t) => categories.has(t)).slice(0, 3);
+          const raw = (Array.isArray(s.tabs) ? s.tabs : []).slice(0, 3);
+          const labels = Array.isArray(s.tabLabels) ? s.tabLabels : [];
+          const kept = raw.map((t, i) => ({ t, l: text(labels[i], `${n} tab ${i + 2} name`, 20) })).filter((x) => categories.has(x.t));
+          out.tabs = kept.map((x) => x.t);
+          if (kept.some((x) => x.l)) out.tabLabels = kept.map((x) => x.l);
+          const all = text(s.allLabel, `${n} first tab name`, 20);
+          if (all) out.allLabel = all;
         }
         if (s.type === "products") {
           const src = s.source ?? { collection: null, category: null, tag: null, productIds: [] };
