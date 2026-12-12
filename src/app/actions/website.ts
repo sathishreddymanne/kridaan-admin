@@ -29,7 +29,7 @@ import { today } from "@/lib/ids";
 function allImages(c: Content): string[] {
   return [
     ...c.banners.slides.flatMap((h) => [h.image, h.mobileImage]),
-    ...c.homepage.sections.flatMap((s) => (s.cards ?? []).map((f) => f.image)),
+    ...c.homepage.sections.flatMap((s) => [...(s.cards ?? []).map((f) => f.image), s.image ?? null]),
     ...c.categories.categories.map((x) => x.image),
     ...c.promotions.promotions.map((p) => p.image),
     c.appearance.logo ?? null,
@@ -78,8 +78,10 @@ const done = (r: ActionResult) => {
 };
 
 // ---------------- website content manager (home page sections) ----------------
-export interface SectionInput extends Omit<HomeSection, "cards"> {
+export interface SectionInput extends Omit<HomeSection, "cards" | "image"> {
   cards?: { title: string; subtitle: string; href: string; image: ImageRef }[];
+  /** affordable block photo; null = standard picture */
+  image?: ImageRef | null;
 }
 
 export async function saveSections(input: SectionInput[]): Promise<ActionResult> {
@@ -146,6 +148,9 @@ export async function saveSections(input: SectionInput[]): Promise<ActionResult>
               image: placeOne(f.image, "/images/banners", `collection-${slugify(title).slice(0, 40) || "card"}`, `${m} photo`, changes),
             };
           });
+        }
+        if (s.type === "affordable" && s.image) {
+          out.image = placeOne(s.image, "/images/banners", "affordable", `${n} photo`, changes);
         }
         if (s.type === "testimonials") {
           const items = Array.isArray(s.items) ? s.items : [];

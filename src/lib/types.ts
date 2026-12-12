@@ -165,6 +165,8 @@ export interface HomeSection {
   limit?: number;
   link?: string;
   items?: Testimonial[];
+  /** photo of the "Affordable collection" block (empty = the standard picture) */
+  image?: string;
 }
 
 export interface HomepageFile {

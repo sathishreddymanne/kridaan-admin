@@ -44,7 +44,7 @@ function referenced(c: Content): Set<string> {
   c.products.products.forEach((p) => p.images.forEach((i) => s.add(i)));
   c.categories.categories.forEach((x) => x.image && s.add(x.image));
   c.banners.slides.forEach((h) => (s.add(h.image), s.add(h.mobileImage)));
-  c.homepage.sections.forEach((x) => x.cards?.forEach((f) => s.add(f.image)));
+  c.homepage.sections.forEach((x) => (x.cards?.forEach((f) => s.add(f.image)), x.image && s.add(x.image)));
   c.promotions.promotions.forEach((p) => p.image && s.add(p.image));
   if (c.appearance.logo) s.add(c.appearance.logo);
   c.drafts.drafts.forEach((d) => s.add(d.image));

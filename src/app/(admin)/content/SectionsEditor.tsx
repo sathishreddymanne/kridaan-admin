@@ -25,7 +25,7 @@ const INFO: Record<SectionType, { name: string; about: string; edit?: { href: st
 };
 
 interface Card { key: string; title: string; subtitle: string; href: string; image: ImageValue | null }
-interface Row extends Omit<HomeSection, "cards"> { key: string; cards?: Card[]; open?: boolean }
+interface Row extends Omit<HomeSection, "cards" | "image"> { key: string; cards?: Card[]; open?: boolean; photo?: ImageValue | null }
 
 export interface Opt { value: string; label: string }
 
@@ -48,7 +48,13 @@ export function SectionsEditor({
 }) {
   const router = useRouter();
   const init = useMemo(
-    () => s0.map((s): Row => ({ ...s, key: newKey(), cards: s.cards?.map((c) => ({ ...c, key: newKey(), image: { src: c.image } })) })),
+    () =>
+      s0.map(({ image, ...s }): Row => ({
+        ...s,
+        key: newKey(),
+        cards: s.cards?.map((c) => ({ ...c, key: newKey(), image: { src: c.image } })),
+        ...(s.type === "affordable" ? { photo: image ? { src: image } : null } : {}),
+      })),
     [s0],
   );
   const [rows, setRows] = useState<Row[]>(init);
@@ -74,10 +80,14 @@ export function SectionsEditor({
     run(
       () =>
         saveSections(
-          rows.map(({ key: _k, open: _o, cards, ...s }): SectionInput => {
+          rows.map(({ key: _k, open: _o, cards, photo, ...s }): SectionInput => {
             void _k;
             void _o;
-            return { ...s, ...(cards ? { cards: cards.map((c) => ({ title: c.title, subtitle: c.subtitle, href: c.href, image: toRef(c.image!) })) } : {}) };
+            return {
+              ...s,
+              ...(cards ? { cards: cards.map((c) => ({ title: c.title, subtitle: c.subtitle, href: c.href, image: toRef(c.image!) })) } : {}),
+              ...(s.type === "affordable" ? { image: photo ? toRef(photo) : null } : {}),
+            };
           }),
         ),
       () => router.refresh(),
@@ -196,6 +206,13 @@ function SectionFields({
               </select>
             )}
           </Field>
+        </div>
+      )}
+
+      {r.type === "affordable" && (
+        <div className="max-w-md space-y-1">
+          <ImageSlot label="Photo" value={r.photo ?? null} onChange={(v) => onChange({ photo: v })} opts={{ width: 1200, height: 934, focusY: 0.5 }} aspect="aspect-[9/7]" removable onBusy={onBusy} />
+          <p className="hint !mt-0">{r.photo ? "Tap the photo to change it, or ✕ to go back to the standard picture." : "Showing the standard picture (stacked fabrics). Tap to add your own photo."} A wide photo works best; it is resized automatically.</p>
         </div>
       )}
 
