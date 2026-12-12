@@ -57,12 +57,12 @@ export function CategoriesEditor({ categories, collections, affordable, counts }
     const t = tops[i];
     if (t.children.length) return alert(`“${t.name}” has sub-categories. Move or delete them first.`);
     if (productsIn(t)) return alert(`“${t.name}” has ${productsIn(t)} product(s). Move them to another category first (Products page → select → Change category).`);
-    if (confirm(`Delete the category “${t.name}”?`)) setTops((xs) => xs.filter((_, j) => j !== i));
+    if (confirm(`Delete the category “${t.name}”?`) && confirm(`Are you really sure? “${t.name}” will be deleted when you save. This cannot be undone.`)) setTops((xs) => xs.filter((_, j) => j !== i));
   }
   function removeKid(i: number, k: number) {
     const c = tops[i].children[k];
     if (productsIn(c)) return alert(`“${c.name}” has ${productsIn(c)} product(s). Move them to another category first.`);
-    if (confirm(`Delete the sub-category “${c.name}”?`)) setTops((xs) => xs.map((x, j) => (j === i ? { ...x, children: x.children.filter((_, m) => m !== k) } : x)));
+    if (confirm(`Delete the sub-category “${c.name}”?`) && confirm(`Are you really sure? “${c.name}” will be deleted when you save. This cannot be undone.`)) setTops((xs) => xs.map((x, j) => (j === i ? { ...x, children: x.children.filter((_, m) => m !== k) } : x)));
   }
   function moveKidTo(i: number, k: number, toRef: string) {
     setTops((xs) => {

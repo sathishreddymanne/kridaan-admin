@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { endSession, requireAdmin } from "@/lib/auth";
 import { mutate, UserError } from "@/lib/content";
-import type { ActionResult, SiteFile } from "@/lib/types";
+import { FLOATING_BUTTONS, type ActionResult, type SiteFile } from "@/lib/types";
 import { optionalUrl, text } from "@/lib/validate";
 
 export async function logout() {
@@ -43,6 +43,11 @@ export async function saveBusiness(input: SiteFile): Promise<ActionResult> {
       mapUrl: optionalUrl(a.mapUrl, "Google Maps link"),
     };
     s.businessHours = text(input.businessHours, "Business hours", 120);
+    const fb = input.floatingButton ?? "call";
+    if (!FLOATING_BUTTONS.includes(fb)) throw new UserError("Choose what the round corner button does.");
+    s.floatingButton = fb;
+    const phoneDigits = s.contact.phone.replace(/\D/g, "");
+    if (s.contact.phone && phoneDigits.length < 10) throw new UserError("Phone number needs at least 10 digits, e.g. +91 98765 43210.");
     s.social = {
       instagram: optionalUrl(input.social?.instagram, "Instagram link"),
       facebook: optionalUrl(input.social?.facebook, "Facebook link"),

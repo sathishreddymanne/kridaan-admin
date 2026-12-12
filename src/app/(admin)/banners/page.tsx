@@ -11,7 +11,7 @@ export default async function BannersPage() {
   const c = await loadContent();
   return (
     <>
-      <PageTitle title="Banners" sub="Top sliding banners: photos for phone and computer, order, on/off and dates." />
+      <PageTitle title="Banners" sub="Top sliding banners: one photo for phone and computer, order, on/off and dates." />
       <BannersEditor key={JSON.stringify(c.banners)} slides={c.banners.slides} pages={pageOptions(c)} today={today()} storefrontUrl={env.storefrontUrl} />
     </>
   );

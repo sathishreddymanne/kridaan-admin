@@ -258,8 +258,12 @@ export interface SiteFile {
   contact: { whatsappNumber: string; phone: string; email: string };
   address: { line1: string; line2: string; area: string; city: string; state: string; pincode: string; country: string; mapUrl: string };
   businessHours: string;
+  /** round button in the bottom corner of the website (default: call) */
+  floatingButton?: FloatingButton;
   social: { instagram: string; facebook: string; youtube: string };
 }
+export const FLOATING_BUTTONS = ["call", "whatsapp", "both", "none"] as const;
+export type FloatingButton = (typeof FLOATING_BUTTONS)[number];
 
 /** Products waiting in Bulk upload – NOT shown on the website until published. */
 export interface Draft {

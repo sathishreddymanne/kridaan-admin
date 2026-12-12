@@ -46,44 +46,36 @@ const toSlide = (s: HeroSlide): Slide => ({
   photo: Boolean(s.photo),
 });
 
-/** one photo → both banners, or a separate photo for phones / computers */
+/** one photo per banner – shown the same on phones and computers */
 function BannerPhotos({ slide, onChange, onBusy }: { slide: Slide; onChange: (p: Partial<Slide>) => void; onBusy: (b: boolean) => void }) {
   const { busy, error, handle } = usePhotoUpload();
   const [focus, setFocus] = useState(0.3);
-  const run = async (file: File, which: "both" | "wide" | "tall") => {
+  const run = async (file: File) => {
     onBusy(true);
-    const wide = which !== "tall" ? await handle(file, { width: 1920, height: 960, focusY: focus }) : null;
-    const tall = which !== "wide" ? await handle(file, { width: 900, height: 1200, focusY: focus }) : null;
+    const wide = await handle(file, { width: 1920, height: 960, focusY: focus });
     onBusy(false);
-    if (which === "both" && wide && tall) onChange({ image: wide, mobileImage: tall });
-    if (which === "wide" && wide) onChange({ image: wide });
-    if (which === "tall" && tall) onChange({ mobileImage: tall });
+    if (wide) onChange({ image: wide, mobileImage: wide });
   };
-  const picker = (which: "both" | "wide" | "tall", label: React.ReactNode, cls = "btn-outline btn-sm") => (
-    <label className={`${cls} ${busy ? "pointer-events-none opacity-60" : ""}`}>
-      {label}
-      <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f, which); }} />
-    </label>
-  );
   return (
     <div className="space-y-2">
-      <span className="label">Banner photos</span>
-      <div className="grid grid-cols-[1fr_auto] gap-2">
+      <span className="label">Banner photo</span>
+      <div className="grid grid-cols-[1fr_auto] items-end gap-2">
         <figure className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={previewOf(slide.image)} alt="Computer banner" className="aspect-[2/1] w-full rounded-xl bg-cream-100 object-cover" />
+          <img src={previewOf(slide.image)} alt="Banner photo" className="aspect-[2/1] w-full rounded-xl bg-cream-100 object-cover" />
           <figcaption className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[0.65rem] text-white"><Monitor className="size-3" /> Computer</figcaption>
         </figure>
         <figure className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={previewOf(slide.mobileImage)} alt="Phone banner" className="aspect-[3/4] h-full max-h-[9.5rem] rounded-xl bg-cream-100 object-cover" />
+          <img src={previewOf(slide.image)} alt="Same photo on a phone" className="aspect-[16/10] w-28 rounded-xl bg-cream-100 object-cover sm:w-36" />
           <figcaption className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[0.65rem] text-white"><Smartphone className="size-3" /> Phone</figcaption>
         </figure>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {picker("both", <>{busy ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />} {busy ? "Uploading…" : "One photo for both"}</>, "btn btn-sm")}
-        {picker("wide", <><Monitor className="size-4" /> Computer only</>)}
-        {picker("tall", <><Smartphone className="size-4" /> Phone only</>)}
+        <label className={`btn btn-sm ${busy ? "pointer-events-none opacity-60" : ""}`}>
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />} {busy ? "Uploading…" : "Change photo"}
+          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run(f); }} />
+        </label>
         <label className="flex items-center gap-2 text-xs text-muted">
           Keep in view:
           <select className="input !h-8 w-auto !text-xs" value={focus} onChange={(e) => setFocus(Number(e.target.value))}>
@@ -94,7 +86,7 @@ function BannerPhotos({ slide, onChange, onBusy }: { slide: Slide; onChange: (p:
           </select>
         </label>
       </div>
-      <p className="hint !mt-0">Photos are resized automatically (computer 1920×960, phone 900×1200). Your original file is not changed.</p>
+      <p className="hint !mt-0">The same photo and words show on phones and computers. Best: a wide photo (1920×960); it is resized automatically. Keep faces and important things in the middle – phones show slightly less of the left and right edges.</p>
       {error && <p className="text-xs text-maroon-600">{error}</p>}
     </div>
   );
@@ -129,7 +121,7 @@ export function BannersEditor({ slides: s0, pages, today, storefrontUrl }: { sli
             cta: { label: s.ctaLabel, href: s.ctaHref },
             secondaryCta: s.cta2Label.trim() ? { label: s.cta2Label, href: s.cta2Href } : null,
             image: toRef(s.image),
-            mobileImage: toRef(s.mobileImage),
+            mobileImage: toRef(s.image),
             photo: s.photo,
           })),
         ),

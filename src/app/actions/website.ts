@@ -193,6 +193,8 @@ export async function saveBanners(input: SlideInput[]): Promise<ActionResult> {
         const n = `Banner ${i + 1}`;
         const title = text(s.title, `${n} title`, 80, true);
         const name = slugify(title).slice(0, 40) || "slide";
+        // one photo for phones and computers (the website shows the same banner everywhere)
+        const image = placeOne(s.image, "/images/banners", `hero-${name}`, `${n} photo`, changes);
         const slide: HeroSlide = {
           id: s.id && /^[a-z0-9-]{1,40}$/.test(s.id) && !ids.has(s.id) ? (ids.add(s.id), s.id) : uniqueId(`slide-${name}`, ids),
           enabled: bool(s.enabled),
@@ -201,8 +203,8 @@ export async function saveBanners(input: SlideInput[]): Promise<ActionResult> {
           title,
           text: text(s.text, `${n} text`, 300),
           cta: { label: text(s.cta?.label, `${n} button`, 40, true), href: href(s.cta?.href, `${n} button link`) },
-          image: placeOne(s.image, "/images/banners", `hero-${name}`, `${n} computer photo`, changes),
-          mobileImage: placeOne(s.mobileImage, "/images/banners", `hero-${name}-mobile`, `${n} phone photo`, changes),
+          image,
+          mobileImage: image,
         };
         if (s.secondaryCta?.label?.trim()) {
           slide.secondaryCta = { label: text(s.secondaryCta.label, `${n} second button`, 40, true), href: href(s.secondaryCta.href, `${n} second button link`) };

@@ -11,6 +11,7 @@ import { assetUrl, toRef, type ImageValue } from "@/lib/client/images";
 import { suggestFor } from "@/lib/client/ai";
 import { AVAILABILITY, FLAGS, TAG_PRESETS, type RawProduct } from "@/lib/types";
 import { TagEditor } from "./TagEditor";
+import { CategoryPicker, type CategoryOption } from "./CategoryPicker";
 
 type Form = Omit<ProductInput, "images" | "price" | "originalPrice" | "tags" | "sortOrder"> & { price: string; originalPrice: string; images: ImageValue[]; tags: string[]; sortOrder: string };
 
@@ -56,7 +57,7 @@ export function ProductForm({
   aiEnabled = false,
 }: {
   product: RawProduct | null;
-  categories: { slug: string; name: string }[];
+  categories: CategoryOption[];
   storefrontUrl: string;
   aiEnabled?: boolean;
 }) {
@@ -149,9 +150,7 @@ export function ProductForm({
           </Field>
           <Field label="Category">
             {(id) => (
-              <select id={id} className="input" value={f.category} onChange={(e) => set("category", e.target.value)}>
-                {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-              </select>
+              <CategoryPicker id={id} categories={categories} value={f.category} onChange={(v) => set("category", v)} />
             )}
           </Field>
           <div className="grid grid-cols-2 gap-3">
