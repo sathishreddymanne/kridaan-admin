@@ -270,7 +270,7 @@ export function BulkDrafts({
         <ImagePlus className="size-8 text-gold-600" />
         <p className="font-medium">{uploading ? `Uploading… ${uploading} left` : "Drop product photos here, or choose them"}</p>
         <p className="max-w-md text-xs text-muted">
-          Each photo becomes its own product – unless you tick the box below. Several photos of one product? Tick it, or later select them and tap <b>Join into one product</b>. Photos are resized (your originals are not changed) and kept as <b>drafts</b> – nothing appears on the website until you publish.
+          Fill in name, price &amp; category, then tap <b>Publish</b> – published products leave this list and go on the website. Each photo becomes its own product – unless you tick the box below. Several photos of one product? Tick it, or later select them and tap <b>Join into one product</b>. Photos are resized (your originals are not changed) and kept as <b>drafts</b> – nothing appears on the website until you publish.
           {autoAi && aiEnabled ? " Each photo is analysed by AI right away; you review every suggestion." : ""}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
@@ -296,6 +296,20 @@ export function BulkDrafts({
               {allSel ? <CheckSquare className="size-4" /> : <Square className="size-4" />} {allSel ? "Unselect all" : `Select all ${rows.length}`}
             </button>
             <span className="text-sm text-muted">{rows.filter(ready).length} of {rows.length} ready to publish</span>
+            {rows.some(ready) && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={pending}
+                onClick={() => {
+                  const ids = rows.filter(ready).map((r) => r.id);
+                  if (!confirm(`Publish ${ids.length} ready product(s) to the website? They leave this list and appear on the website in 1–2 minutes.`)) return;
+                  run(() => publishDrafts(rows.map(toInput), ids), () => { setRows((xs) => xs.filter((x) => !ids.includes(x.id))); setSel(new Set()); router.refresh(); });
+                }}
+              >
+                <Rocket className="size-4" /> Publish {rows.filter(ready).length} ready
+              </button>
+            )}
             <span className="ml-auto flex gap-1">
               <button type="button" className={view === "table" ? "btn btn-sm" : "btn-outline btn-sm"} onClick={() => setView("table")} aria-label="List view"><List className="size-4" /></button>
               <button type="button" className={view === "grid" ? "btn btn-sm" : "btn-outline btn-sm"} onClick={() => setView("grid")} aria-label="Grid view"><LayoutGrid className="size-4" /></button>
