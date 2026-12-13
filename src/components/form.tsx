@@ -47,8 +47,18 @@ export function useSaver() {
         } else setStatus({ kind: "error", text: r.error });
       } catch (e) {
         // redirect() from a server action (signed out) is handled by Next; anything else is shown
-        if (e instanceof Error && !e.message.includes("NEXT_REDIRECT")) setStatus({ kind: "error", text: "Could not save – check your connection and try again." });
-        else throw e;
+        if (!(e instanceof Error) || e.message.includes("NEXT_REDIRECT")) throw e;
+        console.error(e);
+        // the admin was updated while this page was open: its buttons point at the old version
+        const stale = /server action|failed to find|unexpected response|deployment/i.test(e.message);
+        setStatus({
+          kind: "error",
+          text: stale
+            ? "The admin was just updated. Please refresh this page (Ctrl + R or pull down) and try again – nothing was saved."
+            : navigator.onLine
+              ? `Could not save – please refresh the page and try again. (${e.message.slice(0, 120)})`
+              : "Could not save – you seem to be offline. Check your internet and try again.",
+        });
       }
     });
   }
