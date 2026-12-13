@@ -272,6 +272,8 @@ export interface Draft {
   id: string;
   createdAt: string;
   image: string;
+  /** more photos of the same product (joined in Bulk upload) */
+  morePhotos?: string[];
   name: string;
   category: string;
   price: number | null;

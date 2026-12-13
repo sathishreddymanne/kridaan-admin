@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { CheckSquare, ImagePlus, LayoutGrid, List, LoaderCircle, Rocket, Sparkles, Square, Trash2 } from "lucide-react";
-import { createDrafts, deleteDrafts, publishDrafts, saveDrafts, type DraftInput } from "@/app/actions/products";
+import { CheckSquare, ImagePlus, Images, Plus, X, LayoutGrid, List, LoaderCircle, Rocket, Sparkles, Split, Square, Trash2 } from "lucide-react";
+import { addCategory } from "@/app/actions/categories";
+import { createDrafts, deleteDrafts, joinDrafts, publishDrafts, saveDrafts, splitDraft, type DraftInput } from "@/app/actions/products";
 import { SaveBar, StatusText, discountOf, usePhotoUpload, useSaver } from "@/components/form";
 import { strip } from "@/components/list";
 import { toast } from "@/components/toast";
@@ -11,9 +12,63 @@ import { suggestFor } from "@/lib/client/ai";
 import { assetUrl } from "@/lib/client/images";
 import { AVAILABILITY, FLAGS, TAG_PRESETS, type Availability, type Draft } from "@/lib/types";
 
-type Row = Omit<DraftInput, "price" | "originalPrice"> & { price: string; originalPrice: string; image: string; open?: boolean };
+type Row = Omit<DraftInput, "price" | "originalPrice"> & { price: string; originalPrice: string; image: string; morePhotos?: string[]; open?: boolean };
 const toRow = (d: Draft): Row => ({ ...d, price: d.price == null ? "" : String(d.price), originalPrice: d.originalPrice == null ? "" : String(d.originalPrice) });
-const toInput = ({ open: _o, image: _i, ...r }: Row): DraftInput => (void _o, void _i, { ...r, price: r.price || null, originalPrice: r.originalPrice || null });
+const toInput = ({ open: _o, image: _i, morePhotos: _m, ...r }: Row): DraftInput => (void _o, void _i, void _m, { ...r, price: r.price || null, originalPrice: r.originalPrice || null });
+
+const NEW_CAT = "__new_category__";
+
+/** small pop-up to add a category without leaving Bulk upload */
+function NewCategoryDialog({
+  mains,
+  onClose,
+  onAdded,
+}: {
+  mains: { slug: string; name: string }[];
+  onClose: () => void;
+  onAdded: (c: { slug: string; name: string; parent: string | null }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [parent, setParent] = useState("");
+  const [error, setError] = useState("");
+  const [busy, start] = useTransition();
+  function add() {
+    if (!name.trim()) return;
+    setError("");
+    start(async () => {
+      const r = await addCategory({ name, parent: parent || null });
+      if (!r.ok || !r.data) return setError(r.ok ? "Could not add – please try again." : r.error);
+      const main = mains.find((m) => m.slug === parent);
+      toast(r.message);
+      onAdded({ slug: r.data.slug, name: main ? `${main.name} › ${name.trim()}` : name.trim(), parent: parent || null });
+    });
+  }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Add a new category" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-4 shadow-xl">
+        <div className="flex items-center justify-between">
+          <p className="font-medium">Add a new category</p>
+          <button type="button" className="grid size-9 place-items-center rounded-full hover:bg-cream-100" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
+        </div>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Name</span>
+          <input className="input" value={name} maxLength={40} placeholder="e.g. Girls Frocks" autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">Where</span>
+          <select className="input" value={parent} onChange={(e) => setParent(e.target.value)}>
+            <option value="">New main category (like Sarees)</option>
+            {mains.map((m) => <option key={m.slug} value={m.slug}>Inside {m.name}</option>)}
+          </select>
+        </label>
+        {error && <p className="text-sm text-maroon-700" role="alert">{error}</p>}
+        <button type="button" className="btn btn-sm w-full" disabled={busy || !name.trim()} onClick={add}>
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />} Add category
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function nameFromFile(file: string) {
   const base = file.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
@@ -23,12 +78,12 @@ function nameFromFile(file: string) {
 
 export function BulkDrafts({
   drafts,
-  categories,
+  categories: cats0,
   aiEnabled,
   autoAi = false,
 }: {
   drafts: Draft[];
-  categories: { slug: string; name: string }[];
+  categories: { slug: string; name: string; parent?: string | null }[];
   aiEnabled: boolean;
   autoAi?: boolean;
 }) {
@@ -41,6 +96,17 @@ export function BulkDrafts({
   const [aiBusy, setAiBusy] = useState<Set<string>>(new Set());
   const [aiErrors, setAiErrors] = useState<Record<string, string>>({});
   const [defCat, setDefCat] = useState("");
+  const [oneProduct, setOneProduct] = useState(false);
+  const [categories, setCategories] = useState(cats0);
+  // "+ New category" chosen in a dropdown: where to put the new category once it is made
+  const [newCatFor, setNewCatFor] = useState<null | ((slug: string) => void)>(null);
+  const pickCat = (v: string, set: (slug: string) => void) => (v === NEW_CAT ? setNewCatFor(() => set) : set(v));
+  const catOptions = (
+    <>
+      {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+      <option value={NEW_CAT}>＋ New category…</option>
+    </>
+  );
   const [bulk, setBulk] = useState({ price: "", originalPrice: "", category: "", availability: "", tag: "", flag: "" });
   const [, startNav] = useTransition();
   const input = useRef<HTMLInputElement>(null);
@@ -71,7 +137,7 @@ export function BulkDrafts({
       setUploading((n) => n - 1);
     }
     if (!staged.length) return setStatus({ kind: "error", text: "Could not upload the photos. Please try again." });
-    const res = await createDrafts(staged.map(({ token, name }) => ({ token, name })), { category: defCat });
+    const res = await createDrafts(staged.map(({ token, name }) => ({ token, name })), { category: defCat, oneProduct });
     if (!res.ok) return setStatus({ kind: "error", text: res.error });
     toast(res.message);
     const made = res.data!.drafts;
@@ -156,7 +222,42 @@ export function BulkDrafts({
     toast(`Applied to ${chosen.length} draft(s) – remember to save`);
   }
 
+  // ---------- photos of one product ----------
+  function joinSelected() {
+    const ids = rows.filter((r) => sel.has(r.id)).map((r) => r.id);
+    const count = rows.filter((r) => sel.has(r.id)).reduce((n, r) => n + 1 + (r.morePhotos?.length ?? 0), 0);
+    if (!confirm(`Join these ${count} photos into ONE product? The first one's name, price and category are kept.`)) return;
+    run(() => joinDrafts(rows.map(toInput), ids), (r) => {
+      const d = r.data!.draft;
+      setRows((xs) => xs.filter((x) => x.id === d.id || !ids.includes(x.id)).map((x) => (x.id === d.id ? { ...toRow(d), open: x.open } : x)));
+      setSel(new Set());
+      startNav(() => router.refresh());
+    });
+  }
+  function separate(id: string) {
+    if (dirty) return setStatus({ kind: "error", text: "Please save your changes first." });
+    if (!confirm("Separate these photos? Each photo becomes its own draft again.")) return;
+    run(() => splitDraft(id), (r) => {
+      const made = r.data!.drafts.map(toRow);
+      setRows((xs) => xs.flatMap((x) => (x.id === id ? made : [x])));
+      startNav(() => router.refresh());
+    });
+  }
+  const photosOf = (r: Row) => (
+    r.morePhotos?.length ? (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {r.morePhotos.map((m) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={m} src={assetUrl(m)} alt="" className="h-12 w-9 rounded-md bg-cream-100 object-cover" />
+        ))}
+        <span className="text-xs text-muted">{1 + r.morePhotos.length} photos in this product</span>
+        <button type="button" className="text-xs text-maroon-700 underline" onClick={() => separate(r.id)}><Split className="inline size-3" /> Separate</button>
+      </div>
+    ) : null
+  );
+
   const ready = (r: Row) => r.name.trim() && r.price && r.category;
+  const missing = (r: Row) => `needs ${[!r.name.trim() && "name", !r.price && "price", !r.category && "category"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " & $1")}`;
 
   return (
     <div className="space-y-4">
@@ -169,14 +270,18 @@ export function BulkDrafts({
         <ImagePlus className="size-8 text-gold-600" />
         <p className="font-medium">{uploading ? `Uploading… ${uploading} left` : "Drop product photos here, or choose them"}</p>
         <p className="max-w-md text-xs text-muted">
-          One photo = one product. Photos are resized (your originals are not changed) and kept as <b>drafts</b> – nothing appears on the website until you publish.
+          Each photo becomes its own product – unless you tick the box below. Several photos of one product? Tick it, or later select them and tap <b>Join into one product</b>. Photos are resized (your originals are not changed) and kept as <b>drafts</b> – nothing appears on the website until you publish.
           {autoAi && aiEnabled ? " Each photo is analysed by AI right away; you review every suggestion." : ""}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <select className="input !h-10 w-auto" value={defCat} onChange={(e) => setDefCat(e.target.value)} aria-label="Category for new photos">
+          <select className="input !h-10 w-auto" value={defCat} onChange={(e) => pickCat(e.target.value, setDefCat)} aria-label="Category for new photos">
             <option value="">Category: decide later</option>
-            {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            {catOptions}
           </select>
+          <label className="flex items-center gap-2 rounded-full border border-cream-300 bg-white px-3 py-2 text-sm">
+            <input type="checkbox" className="size-4 accent-maroon-700" checked={oneProduct} onChange={(e) => setOneProduct(e.target.checked)} />
+            All chosen photos are <b>one product</b>
+          </label>
           <button type="button" className="btn" disabled={uploading > 0} onClick={() => input.current?.click()}>
             {uploading ? <LoaderCircle className="size-4 animate-spin" /> : <ImagePlus className="size-4" />} Choose photos
           </button>
@@ -204,9 +309,9 @@ export function BulkDrafts({
               <div className="flex flex-wrap gap-2">
                 <input className="input !h-9 w-28" inputMode="numeric" placeholder="Price ₹" value={bulk.price} onChange={(e) => setBulk((b) => ({ ...b, price: e.target.value.replace(/\D/g, "") }))} />
                 <input className="input !h-9 w-28" inputMode="numeric" placeholder="MRP ₹" value={bulk.originalPrice} onChange={(e) => setBulk((b) => ({ ...b, originalPrice: e.target.value.replace(/\D/g, "") }))} />
-                <select className="input !h-9 w-auto" value={bulk.category} onChange={(e) => setBulk((b) => ({ ...b, category: e.target.value }))}>
+                <select className="input !h-9 w-auto" value={bulk.category} onChange={(e) => pickCat(e.target.value, (v) => setBulk((b) => ({ ...b, category: v })))}>
                   <option value="">Category…</option>
-                  {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                  {catOptions}
                 </select>
                 <select className="input !h-9 w-auto" value={bulk.availability} onChange={(e) => setBulk((b) => ({ ...b, availability: e.target.value }))}>
                   <option value="">Stock…</option>
@@ -224,6 +329,11 @@ export function BulkDrafts({
                 <button type="button" className="btn btn-sm" onClick={applyBulk}>Apply</button>
               </div>
               <div className="flex flex-wrap gap-2 border-t border-gold-400/40 pt-2">
+                {chosen.length > 1 && (
+                  <button type="button" className="btn btn-sm" disabled={pending} onClick={joinSelected}>
+                    <Images className="size-4" /> Join {chosen.length} into one product
+                  </button>
+                )}
                 {aiEnabled && (
                   <button type="button" className="btn-outline btn-sm" disabled={aiBusy.size > 0} onClick={analyzeSelected}>
                     <Sparkles className="size-4" /> Analyze {chosen.length} with AI
@@ -287,11 +397,12 @@ export function BulkDrafts({
                       <input className="input !h-9 !text-sm" inputMode="numeric" placeholder="₹ Price" value={r.price} onChange={(e) => up(r.id, { price: e.target.value.replace(/\D/g, "") })} />
                       <input className="input !h-9 !text-sm" inputMode="numeric" placeholder="MRP" value={r.originalPrice} onChange={(e) => up(r.id, { originalPrice: e.target.value.replace(/\D/g, "") })} />
                     </div>
-                    <select className="input !h-9 !text-sm" value={r.category} onChange={(e) => up(r.id, { category: e.target.value })}>
+                    <select className="input !h-9 !text-sm" value={r.category} onChange={(e) => pickCat(e.target.value, (v) => up(r.id, { category: v }))}>
                       <option value="">Category…</option>
-                      {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                      {catOptions}
                     </select>
-                    <div className="flex flex-wrap items-center gap-1">{badge}{off > 0 && <span className="text-xs text-success">{off}% off</span>}{!ready(r) && <span className="text-[0.68rem] text-maroon-700">needs name, price & category</span>}</div>
+                    {photosOf(r)}
+                    <div className="flex flex-wrap items-center gap-1">{badge}{off > 0 && <span className="text-xs text-success">{off}% off</span>}{!ready(r) && <span className="text-[0.68rem] text-maroon-700">{missing(r)}</span>}</div>
                     {aiBtn}
                     {note && <p className="text-[0.7rem] text-muted">{note}</p>}
                   </li>
@@ -310,11 +421,12 @@ export function BulkDrafts({
                         <input className="input !h-10" placeholder="Product name" value={r.name} onChange={(e) => up(r.id, { name: e.target.value })} aria-label="Product name" />
                         <input className="input !h-10" inputMode="numeric" placeholder="₹ Price" value={r.price} onChange={(e) => up(r.id, { price: e.target.value.replace(/\D/g, "") })} aria-label="Price" />
                         <input className="input !h-10" inputMode="numeric" placeholder="MRP (opt.)" value={r.originalPrice} onChange={(e) => up(r.id, { originalPrice: e.target.value.replace(/\D/g, "") })} aria-label="MRP" />
-                        <select className="input !h-10" value={r.category} onChange={(e) => up(r.id, { category: e.target.value })} aria-label="Category">
+                        <select className="input !h-10" value={r.category} onChange={(e) => pickCat(e.target.value, (v) => up(r.id, { category: v }))} aria-label="Category">
                           <option value="">Category…</option>
-                          {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                          {catOptions}
                         </select>
                       </div>
+                      {photosOf(r)}
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         {badge}
                         <select className="input !h-8 w-auto !text-xs" value={r.availability} onChange={(e) => up(r.id, { availability: e.target.value as Availability })} aria-label="Stock">
@@ -325,7 +437,7 @@ export function BulkDrafts({
                         {r.tags.map((t) => (
                           <button key={t} type="button" className="rounded-full bg-cream-100 px-2 py-0.5 hover:bg-maroon-100" title="Remove tag" onClick={() => up(r.id, { tags: r.tags.filter((x) => x !== t) })}>#{t} ×</button>
                         ))}
-                        {!ready(r) && <span className="text-maroon-700">needs name, price &amp; category</span>}
+                        {!ready(r) && <span className="text-maroon-700">{missing(r)}</span>}
                         <button type="button" className="ml-auto text-maroon-700 underline" onClick={() => up(r.id, { open: !r.open })}>{r.open ? "Less" : "More details"}</button>
                       </div>
                       {r.open && (
@@ -365,6 +477,23 @@ export function BulkDrafts({
         </>
       )}
       {!rows.length && <p className="text-center text-sm text-muted">No drafts yet.</p>}
+      {newCatFor && (
+        <NewCategoryDialog
+          mains={categories.filter((c) => !c.parent)}
+          onClose={() => setNewCatFor(null)}
+          onAdded={(c) => {
+            setCategories((xs) => {
+              if (!c.parent) return [...xs, c];
+              let at = xs.findIndex((x) => x.slug === c.parent);
+              while (at + 1 < xs.length && xs[at + 1].parent === c.parent) at++;
+              return [...xs.slice(0, at + 1), c, ...xs.slice(at + 1)];
+            });
+            newCatFor(c.slug);
+            setNewCatFor(null);
+            startNav(() => router.refresh());
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -343,7 +343,7 @@ export interface DraftInput {
 const draftId = () => `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /** New photos become drafts (not on the website). */
-export async function createDrafts(items: { token: string; name: string }[], defaults: { category: string }): Promise<ActionResult<{ drafts: Draft[] }>> {
+export async function createDrafts(items: { token: string; name: string }[], defaults: { category: string; oneProduct?: boolean }): Promise<ActionResult<{ drafts: Draft[] }>> {
   await requireAdmin();
   if (!Array.isArray(items) || !items.length) return { ok: false, error: "No photos." };
   if (items.length > 60) return { ok: false, error: "Up to 60 photos at a time." };
@@ -376,9 +376,16 @@ export async function createDrafts(items: { token: string; name: string }[], def
         aiSuggested: false,
       });
     }
+    if (defaults?.oneProduct && made.length > 1) {
+      if (made.length > MAX_PHOTOS) throw new UserError(`One product can have up to ${MAX_PHOTOS} photos.`);
+      const [first, ...rest] = made;
+      first.morePhotos = rest.map((d) => d.image);
+      if (!first.name) first.name = rest.find((d) => d.name)?.name ?? "";
+      made = [first];
+    }
     c.drafts.drafts.unshift(...made);
     return changes;
-  }, `${items.length} photo${items.length > 1 ? "s" : ""} saved as drafts`);
+  }, defaults?.oneProduct && items.length > 1 ? `${items.length} photos saved as one product` : `${items.length} photo${items.length > 1 ? "s" : ""} saved as drafts`);
   revalidatePath("/", "layout");
   return res.ok ? { ...res, data: { drafts: made } } : res;
 }
@@ -424,10 +431,69 @@ export async function deleteDrafts(ids: string[]): Promise<ActionResult> {
     const changes: Change[] = [];
     const gone = c.drafts.drafts.filter((d) => ids.includes(d.id));
     c.drafts.drafts = c.drafts.drafts.filter((d) => !ids.includes(d.id));
-    removeUnused(gone.map((d) => d.image), c, changes);
+    removeUnused(gone.flatMap((d) => [d.image, ...(d.morePhotos ?? [])]), c, changes);
     return changes;
   }, `Deleted ${ids.length} draft${ids.length > 1 ? "s" : ""}`);
   return res;
+}
+
+const MAX_PHOTOS = 12;
+
+/** Several drafts are photos of one product: keep the first draft (in the given order) and add the others' photos to it. */
+export async function joinDrafts(list: DraftInput[], ids: string[]): Promise<ActionResult<{ draft: Draft }>> {
+  await requireAdmin();
+  if (!Array.isArray(ids) || ids.length < 2) return { ok: false, error: "Select 2 or more photos of the same product." };
+  let joined: Draft | null = null;
+  const res = await mutate(`join ${ids.length} drafts into one product`, (c) => {
+    for (const input of Array.isArray(list) ? list : []) {
+      const d = c.drafts.drafts.find((x) => x.id === input.id);
+      if (d) cleanDraft(c, d, input);
+    }
+    const chosen = ids.map((id) => c.drafts.drafts.find((d) => d.id === id)).filter((d): d is Draft => !!d);
+    if (chosen.length < 2) throw new UserError("These drafts no longer exist – please reload.");
+    const [first, ...rest] = chosen;
+    const photos = [first.image, ...(first.morePhotos ?? []), ...rest.flatMap((d) => [d.image, ...(d.morePhotos ?? [])])];
+    if (photos.length > MAX_PHOTOS) throw new UserError(`One product can have up to ${MAX_PHOTOS} photos – you selected ${photos.length}.`);
+    first.morePhotos = photos.slice(1);
+    // fill what the first one is missing from the others – never overwrite
+    for (const d of rest) {
+      if (!first.name.trim() && d.name.trim()) first.name = d.name;
+      if (first.price == null && d.price != null) (first.price = d.price), (first.originalPrice = d.originalPrice);
+      if (!first.category && d.category) first.category = d.category;
+      if (!first.description.trim() && d.description.trim()) first.description = d.description;
+      first.tags = [...new Set([...first.tags, ...d.tags])].slice(0, 15);
+    }
+    const gone = new Set(rest.map((d) => d.id));
+    c.drafts.drafts = c.drafts.drafts.filter((d) => !gone.has(d.id));
+    joined = structuredClone(first);
+  }, `${ids.length} photos joined into one product`);
+  return res.ok && joined ? { ...res, data: { draft: joined } } : res;
+}
+
+/** Undo a join: every extra photo becomes its own draft again. */
+export async function splitDraft(id: string): Promise<ActionResult<{ drafts: Draft[] }>> {
+  await requireAdmin();
+  let out: Draft[] = [];
+  const res = await mutate("separate draft photos", (c) => {
+    const i = c.drafts.drafts.findIndex((d) => d.id === id);
+    const d = c.drafts.drafts[i];
+    if (!d?.morePhotos?.length) throw new UserError("This draft has only one photo.");
+    const extra = d.morePhotos.map((image, j): Draft => ({
+      ...structuredClone(d),
+      id: draftId() + j,
+      image,
+      name: "",
+      price: null,
+      originalPrice: null,
+      description: "",
+      aiSuggested: false,
+    }));
+    for (const x of extra) delete x.morePhotos;
+    delete d.morePhotos;
+    c.drafts.drafts.splice(i + 1, 0, ...extra);
+    out = [structuredClone(d), ...extra];
+  }, "Photos separated");
+  return res.ok ? { ...res, data: { drafts: out } } : res;
 }
 
 /** Save the latest edits, then move the chosen drafts onto the website. */
@@ -469,7 +535,7 @@ export async function publishDrafts(list: DraftInput[], ids: string[]): Promise<
           fabricType: d.fabricType,
           colors: d.colors,
           occasions: d.occasions,
-          images: [{ src: d.image }],
+          images: [d.image, ...(d.morePhotos ?? [])].map((src) => ({ src })),
           tags: [...new Set([...d.tags, ...(d.keywords ?? []).map((k) => slugify(k))])].slice(0, 15),
         },
         p,
